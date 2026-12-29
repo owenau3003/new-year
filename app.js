@@ -32,7 +32,8 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
   musicVolume: 0.6,                                                 // Âm lượng nhạc nền (từ 0.0 đến 1.0)
   act1DurationSec: 10,                                              // Thời gian bắn pháo hoa Màn 1 (giây) — chỉnh cho khớp đoạn dạo đầu bài nhạc
 
-  // 3. ẢNH NHÂN VẬT (PNG/WebP nền trong suốt)
+  // 3. ẢNH NỀN THẢO NGUYÊN & ẢNH NHÂN VẬT (PNG/WebP)
+  backgroundImg: 'assets/meadow-bg.png',                            // Ảnh nền tranh vẽ thảo nguyên sao
   characters: {
     boyHand: 'assets/boy-hand.png',                                 // Ảnh bạn nam đưa tay (Màn 3)
     coupleBack: 'assets/couple-back.png',                           // Ảnh hai bạn nắm tay nhìn từ sau (Màn 3)
@@ -58,6 +59,7 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
   /* =====================================================================
      2. DOM REFERENCES
      ===================================================================== */
+  const bgMeadowImg = document.getElementById('bgMeadowImg');
   const canvas = document.getElementById('sceneCanvas');
   const projectedLanterns = document.getElementById('projectedLanterns');
   const projectedPolaroids = document.getElementById('projectedPolaroids');
@@ -266,12 +268,9 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
   const audio = new AudioController(bgMusicEl);
 
   /* =====================================================================
-     4. THREE.JS SCENE, RENDERER, RESPONSIVE CAMERA & PASTEL SKY
+     4. THREE.JS TRANSPARENT EFFECTS SCENE, 2.5D BG PAN, STARS & FIREFLIES
      ===================================================================== */
   const scene = new THREE.Scene();
-  const FOG_COLOR = new THREE.Color(0x5e4a45); // Soft warm golden-brown dusk mist blending horizon into sky
-  const FOG_DENSITY = 0.021;
-  scene.fog = new THREE.FogExp2(FOG_COLOR, FOG_DENSITY);
 
   const isMobilePerf =
     window.innerWidth < 768 ||
@@ -280,9 +279,10 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
-    alpha: false,
+    alpha: true,
     powerPreference: 'high-performance',
   });
+  renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -301,6 +301,55 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
 
   function isPortrait() {
     return window.innerWidth / window.innerHeight < 0.85;
+  }
+
+  // Cinematic 2.5D Background Pan & Parallax State (keeps scale >= 1.06 so edges never expose)
+  const bgMotion = {
+    panY: 2.0,
+    scale: 1.068,
+    objPosY: isPortrait() ? 65 : 28,
+  };
+
+  function getBgFramingForAct(act) {
+    const portrait = isPortrait();
+    if (portrait) {
+      if (act === 0 || act === 1 || act === 2) {
+        // Ưu tiên bầu trời sao, dải Ngân Hà & mặt trăng khuyết phía trên
+        return { panY: 2.0, scale: 1.068, objPosY: 65 };
+      }
+      if (act === 3) {
+        // Lia mượt lên lộ trọn thung lũng Tân Cương, con suối & thảm hoa vàng tiền cảnh
+        return { panY: -1.65, scale: 1.072, objPosY: 65 };
+      }
+      // Màn 4: Cân bằng cả bầu trời sao phía trên lẫn triền hoa tiền cảnh phía dưới
+      return { panY: -0.75, scale: 1.065, objPosY: 65 };
+    }
+    // Desktop (màn hình ngang): giữ tỷ lệ đẹp & ưu tiên object-position center 62% ở Màn 3 & 4
+    if (act === 0 || act === 1 || act === 2) {
+      return { panY: 1.5, scale: 1.065, objPosY: 28 };
+    }
+    if (act === 3) {
+      return { panY: -1.1, scale: 1.07, objPosY: 62 };
+    }
+    return { panY: -0.5, scale: 1.062, objPosY: 62 };
+  }
+
+  function animateBackgroundForAct(act, durationSec = 1.8) {
+    const target = getBgFramingForAct(act);
+    gsap.killTweensOf(bgMotion);
+    if (durationSec <= 0) {
+      bgMotion.panY = target.panY;
+      bgMotion.scale = target.scale;
+      bgMotion.objPosY = target.objPosY;
+      return;
+    }
+    gsap.to(bgMotion, {
+      panY: target.panY,
+      scale: target.scale,
+      objPosY: target.objPosY,
+      duration: durationSec,
+      ease: 'power2.inOut',
+    });
   }
 
   // Soft radial glow sprite texture (reused by stars, fireflies, fireworks, halos)
@@ -326,8 +375,8 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
   const warmGlowTex = createGlowTexture('#fffdf0', 'rgba(255,218,138,0.55)', 128);
   const pinkGlowTex = createGlowTexture('#fffbf0', 'rgba(255,224,148,0.52)', 128);
 
-  // Lighting
-  const ambientLight = new THREE.AmbientLight(0xe8dcc2, 0.88);
+  // Lighting (for 3D floating envelope)
+  const ambientLight = new THREE.AmbientLight(0xe8dcc2, 0.92);
   scene.add(ambientLight);
 
   const moonLight = new THREE.DirectionalLight(0xfff0cc, 0.9);
@@ -338,158 +387,14 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
   roseRimLight.position.set(0, 6, 8);
   scene.add(roseRimLight);
 
-  /* --- 4A. PASTEL ANIME GRADIENT NIGHT SKY DOME --- */
-  const skyUniforms = {
-    uTime: { value: 0 },
-  };
-
-  const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(180, 48, 32),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      uniforms: skyUniforms,
-      vertexShader: `
-        varying vec3 vWorldPos;
-        void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        varying vec3 vWorldPos;
-
-        float hash(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-        }
-
-        float noise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-            u.y
-          );
-        }
-
-        void main() {
-          vec3 dir = normalize(vWorldPos);
-          float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-
-          // Deep indigo zenith -> midnight slate -> warm amber-indigo -> honey champagne horizon
-          vec3 cZenith  = vec3(0.055, 0.055, 0.145);
-          vec3 cUpper   = vec3(0.130, 0.118, 0.250);
-          vec3 cMid     = vec3(0.305, 0.242, 0.305);
-          vec3 cHorizon = vec3(0.685, 0.515, 0.375);
-          vec3 cWarm    = vec3(0.940, 0.805, 0.575);
-
-          vec3 col = mix(cWarm, cHorizon, smoothstep(0.45, 0.52, h));
-          col = mix(col, cMid, smoothstep(0.50, 0.64, h));
-          col = mix(col, cUpper, smoothstep(0.60, 0.78, h));
-          col = mix(col, cZenith, smoothstep(0.75, 0.96, h));
-
-          // Soft dreamy anime nebula / warm golden-blush clouds
-          vec2 uv = dir.xz / (abs(dir.y) + 0.35);
-          float n1 = noise(uv * 1.4 + vec2(uTime * 0.012, 0.0));
-          float n2 = noise(uv * 2.8 - vec2(0.0, uTime * 0.008));
-          float cloud = smoothstep(0.42, 0.85, n1 * 0.65 + n2 * 0.35);
-          float band = smoothstep(0.48, 0.65, h) * (1.0 - smoothstep(0.72, 0.92, h));
-          col += vec3(0.32, 0.23, 0.19) * cloud * band * 0.55;
-
-          // Diagonal Milky Way starlight band across the vast Xinjiang night sky
-          float mwDist = dir.x * 0.72 - dir.y * 0.62 + 0.16;
-          float mwBand = exp(-pow(mwDist, 2.0) * 11.5);
-          float mwCore = exp(-pow(mwDist, 2.0) * 34.0);
-          float mwDust = noise(uv * 3.6 + vec2(1.4, -uTime * 0.006)) * 0.65 + noise(uv * 7.2) * 0.35;
-          float mwSkyMask = smoothstep(0.51, 0.74, h);
-          col += vec3(0.28, 0.25, 0.34) * mwBand * (0.55 + 0.75 * mwDust) * mwSkyMask * 0.85;
-          col += vec3(0.34, 0.30, 0.24) * mwCore * mwDust * mwSkyMask * 0.65;
-
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    })
-  );
-  scene.add(skyDome);
-
-  /* --- 4B. CRESCENT MOON & DREAMY HALO --- */
-  function createCrescentMoonTexture() {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const g = c.getContext('2d');
-
-    // Outer dreamy aura (drawn first so moon sits cleanly on top with zero dark cutout)
-    const aura = g.createRadialGradient(128, 128, 14, 128, 128, 124);
-    aura.addColorStop(0, 'rgba(255, 244, 196, 0.54)');
-    aura.addColorStop(0.38, 'rgba(255, 220, 142, 0.24)');
-    aura.addColorStop(1, 'rgba(255, 220, 142, 0)');
-    g.fillStyle = aura;
-    g.fillRect(0, 0, 256, 256);
-
-    // Build crisp crescent on an offscreen canvas so destination-out never punches into the aura
-    const mc = document.createElement('canvas');
-    mc.width = 256;
-    mc.height = 256;
-    const mg = mc.getContext('2d');
-    mg.beginPath();
-    mg.arc(128, 128, 42, 0, Math.PI * 2);
-    mg.fillStyle = '#fff9e6';
-    mg.fill();
-    mg.globalCompositeOperation = 'destination-out';
-    mg.beginPath();
-    mg.arc(146, 118, 36, 0, Math.PI * 2);
-    mg.fill();
-
-    // Composite glowing crescent onto aura
-    g.save();
-    g.shadowColor = '#ffe9b0';
-    g.shadowBlur = 24;
-    g.drawImage(mc, 0, 0);
-    g.restore();
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-
-  const moonSprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: createCrescentMoonTexture(),
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-    })
-  );
-  moonSprite.position.set(16, 46, -78);
-  moonSprite.scale.set(15, 15, 1);
-  scene.add(moonSprite);
-
-  function updateMoonResponsivePosition() {
-    if (isPortrait()) {
-      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-      const xSpan = THREE.MathUtils.clamp(aspect / 0.465, 0.92, 1.22);
-      moonSprite.position.set(16.5 * xSpan, 54, -78);
-      moonSprite.scale.set(12.5, 12.5, 1);
-    } else {
-      moonSprite.position.set(34, 42, -78);
-      moonSprite.scale.set(16.5, 16.5, 1);
-    }
-  }
-
-  /* --- 4C. MULTI-LAYER TWINKLING 3D STARFIELD --- */
+  /* --- 4A. DELICATE UPPER-SKY TWINKLING STARS OVER PAINTED NIGHT SKY --- */
   const starUniforms = {
     uTime: { value: 0 },
     uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
   };
 
   function createStarfield() {
-    const count = 1350;
+    const count = isMobilePerf ? 230 : 350;
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
@@ -504,20 +409,22 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     ];
 
     for (let i = 0; i < count; i++) {
-      const r = 68 + Math.random() * 88;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(0.06 + Math.random() * 0.94); // Upper hemisphere
+      // Strictly in the upper starry sky band so stars sparkle softly above the painted hills
+      const r = 72 + Math.random() * 68;
+      const theta = -Math.PI * 0.9 + Math.random() * Math.PI * 0.8; // Forward sky dome arc
+      const elev = 0.24 + Math.random() * 0.62;
+      const horizR = Math.cos(elev) * r;
 
-      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.cos(phi) - 3;
-      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      positions[i * 3] = Math.cos(theta) * horizR;
+      positions[i * 3 + 1] = Math.sin(elev) * r + 4;
+      positions[i * 3 + 2] = Math.sin(theta) * horizR;
 
       const c = palette[Math.floor(Math.random() * palette.length)];
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
 
-      sizes[i] = Math.random() < 0.14 ? 4.8 + Math.random() * 4.2 : 1.8 + Math.random() * 2.6;
+      sizes[i] = Math.random() < 0.18 ? 3.2 + Math.random() * 2.2 : 1.5 + Math.random() * 1.6;
       phases[i] = Math.random() * Math.PI * 2;
     }
 
@@ -545,10 +452,14 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
         varying float vAlpha;
         void main() {
           vColor = color;
-          float twinkle = 0.55 + 0.45 * sin(uTime * 1.9 + aPhase);
-          vAlpha = twinkle;
+          float twinkle = 0.42 + 0.58 * pow(0.5 + 0.5 * sin(uTime * 2.1 + aPhase), 1.4);
+          vAlpha = twinkle * 0.88;
           vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = aSize * (160.0 / -mvPos.z) * uPixelRatio * (0.8 + 0.35 * twinkle);
+          gl_PointSize = clamp(
+            aSize * (135.0 / -mvPos.z) * uPixelRatio * (0.8 + 0.32 * twinkle),
+            1.6,
+            8.0 * uPixelRatio
+          );
           gl_Position = projectionMatrix * mvPos;
         }
       `,
@@ -570,778 +481,9 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
 
   const starField = createStarfield();
 
-  /* --- 4D. XINJIANG STEPPE (THẢO NGUYÊN TÂN CƯƠNG), TIANSHAN MOUNTAINS, SPRUCES & FINE GRASS --- */
-  const fogUniforms = {
-    uFogColor: { value: FOG_COLOR.clone() },
-    uFogDensity: { value: FOG_DENSITY },
-  };
-
-  // World-space height function: sweeping silk-like undulating Xinjiang steppe hills (Ili / Nalati)
-  function getMeadowHeight(wx, wz) {
-    const absX = Math.abs(wx);
-    // Broad open steppe meadow with silky flowing rolling hills rising gracefully on both flanks
-    const sideT = Math.min(1, Math.max(0, (absX - 2.4) / 19.0));
-    const silkHills = sideT * sideT * (3 - 2 * sideT) * 3.85;
-    // Long-wavelength smooth steppe ribbons
-    const ribbon1 = Math.sin(wx * 0.062 + wz * 0.032) * 0.62;
-    const ribbon2 = Math.cos(wz * 0.055 - wx * 0.042 + 0.8) * 0.48;
-    const ribbon3 = Math.sin((wx * 0.038 - wz * 0.048) + 1.5) * 0.34;
-    const centerSmooth = 0.18 + 0.82 * sideT;
-    const farSlope = Math.max(0, (-wz - 24) * 0.045);
-    return -0.26 + silkHills + (ribbon1 + ribbon2 + ribbon3) * centerSmooth + farSlope;
-  }
-
-  // Rolling Xinjiang Steppe Terrain with velvety moonlit indigo-moss shading & seamless horizon fog
-  function createRollingMeadowGround() {
-    const segs = isMobilePerf ? 60 : 90;
-    const geo = new THREE.PlaneGeometry(150, 125, segs, segs);
-    geo.rotateX(-Math.PI / 2);
-
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const wx = pos.getX(i);
-      const wz = pos.getZ(i) - 22;
-      pos.setZ(i, wz);
-      pos.setY(i, getMeadowHeight(wx, wz));
-    }
-    geo.computeVertexNormals();
-
-    const mat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: skyUniforms.uTime,
-        ...fogUniforms,
-      },
-      vertexShader: `
-        varying vec3 vWorldPos;
-        varying vec3 vNormal;
-        varying float vFogDepth;
-        void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          vNormal = normalize(mat3(modelMatrix) * normal);
-          vec4 mvPos = viewMatrix * wp;
-          vFogDepth = -mvPos.z;
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uFogColor;
-        uniform float uFogDensity;
-        varying vec3 vWorldPos;
-        varying vec3 vNormal;
-        varying float vFogDepth;
-
-        float hash21(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-        }
-
-        float noise2D(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-            u.y
-          );
-        }
-
-        void main() {
-          // Velvety Xinjiang steppe shading: deep indigo-moss valleys -> muted sage-emerald slopes -> warm moonlight crests
-          vec3 moonDir = normalize(vec3(0.32, 0.76, -0.56));
-          float diff = clamp(dot(vNormal, moonDir) * 0.5 + 0.5, 0.0, 1.0);
-          float velvetTex = noise2D(vWorldPos.xz * 0.35) * 0.6 + noise2D(vWorldPos.xz * 0.95) * 0.4;
-
-          vec3 valleyCol = vec3(0.052, 0.085, 0.145); // Deep indigo-pine shadow
-          vec3 mossCol   = vec3(0.115, 0.205, 0.245); // Soft night moss-teal steppe
-          vec3 crestCol  = vec3(0.335, 0.325, 0.255); // Warm moonlit butter-sage crest
-
-          vec3 col = mix(valleyCol, mossCol, smoothstep(0.18, 0.72, diff * 0.85 + velvetTex * 0.22));
-          col = mix(col, crestCol, smoothstep(0.62, 1.0, diff) * 0.48);
-
-          // Soft moonlit silk sheen flowing along the open center steppe
-          float silkPath = exp(-pow(vWorldPos.x * 0.22, 2.0)) * smoothstep(6.0, -28.0, vWorldPos.z);
-          col += vec3(0.085, 0.09, 0.065) * silkPath;
-
-          // Seamless FogExp2 blend into warm golden-dusk horizon mist
-          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
-          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
-
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    });
-
-    const mesh = new THREE.Mesh(geo, mat);
-    scene.add(mesh);
-    return mesh;
-  }
-
-  createRollingMeadowGround();
-
-  // Layered Tianshan Mountain Range Silhouettes (Dãy núi Thiên Sơn mờ ảo với đỉnh phớt ánh trăng)
-  function createDistantHillSilhouettes() {
-    const group = new THREE.Group();
-    const layers = [
-      {
-        z: -50,
-        width: 190,
-        baseY: -4.5,
-        peakHeight: 8.6,
-        freq1: 0.038,
-        freq2: 0.095,
-        freq3: 0.18,
-        phase: 0.7,
-        sharpness: 0.35, // Rolling alpine foothills
-        topColor: new THREE.Color('#23253c'),
-        snowRim: new THREE.Color('#7a746c'),
-        mistColor: new THREE.Color('#6b5343'),
-        opacity: 0.95,
-      },
-      {
-        z: -74,
-        width: 240,
-        baseY: -5.5,
-        peakHeight: 16.5,
-        freq1: 0.026,
-        freq2: 0.068,
-        freq3: 0.145,
-        phase: 2.3,
-        sharpness: 0.72, // Majestic mid Tianshan peaks
-        topColor: new THREE.Color('#34324a'),
-        snowRim: new THREE.Color('#cbbd9e'),
-        mistColor: new THREE.Color('#8c6d4d'),
-        opacity: 0.88,
-      },
-      {
-        z: -102,
-        width: 300,
-        baseY: -6.5,
-        peakHeight: 23.5,
-        freq1: 0.019,
-        freq2: 0.052,
-        freq3: 0.115,
-        phase: 4.1,
-        sharpness: 0.92, // High snow-dusted Tianshan range dissolving in twilight mist
-        topColor: new THREE.Color('#4c4558'),
-        snowRim: new THREE.Color('#efe2be'),
-        mistColor: new THREE.Color('#b89365'),
-        opacity: 0.78,
-      },
-    ];
-
-    const hillProfiles = [];
-
-    layers.forEach((cfg) => {
-      const segX = 140;
-      const geo = new THREE.PlaneGeometry(cfg.width, 1, segX, 1);
-      const pos = geo.attributes.position;
-      const profileFn = (x) => {
-        // Gentle scenic saddle dip in center to frame stars & fireworks while towering flanks rise on both sides
-        const valleyDip = 0.62 + 0.38 * Math.min(1, Math.abs(x) / 30);
-        // Ridged alpine noise: 1 - |sin| creates crisp mountain peaks like Tianshan
-        const peak1 = 1.0 - Math.abs(Math.sin(x * cfg.freq1 + cfg.phase));
-        const peak2 = 1.0 - Math.abs(Math.sin(x * cfg.freq2 - cfg.phase * 1.3));
-        const crag = 1.0 - Math.abs(Math.cos(x * cfg.freq3 + 0.9));
-        const smooth = Math.sin(x * cfg.freq1 * 0.8 + cfg.phase) * 0.5 + 0.5;
-        const alpine = Math.pow(peak1 * 0.56 + peak2 * 0.3 + crag * 0.14, 1.0 + cfg.sharpness * 0.45);
-        const ridge = smooth * (1 - cfg.sharpness * 0.5) + alpine * (0.5 + cfg.sharpness * 0.5);
-        return cfg.baseY + 4.0 + ridge * cfg.peakHeight * valleyDip;
-      };
-      hillProfiles.push({ z: cfg.z, width: cfg.width, profileFn });
-
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const y = pos.getY(i);
-        if (y > 0) {
-          pos.setY(i, profileFn(x));
-        } else {
-          pos.setY(i, cfg.baseY - 4.0);
-        }
-      }
-      geo.computeVertexNormals();
-
-      const mat = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        uniforms: {
-          uTopCol: { value: cfg.topColor },
-          uSnowRim: { value: cfg.snowRim },
-          uMistCol: { value: cfg.mistColor },
-          uOpacity: { value: cfg.opacity },
-        },
-        vertexShader: `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: `
-          uniform vec3 uTopCol;
-          uniform vec3 uSnowRim;
-          uniform vec3 uMistCol;
-          uniform float uOpacity;
-          varying vec2 vUv;
-          void main() {
-            // Soft misty base fading up to dark mountain body + delicate moonlit snow rim along peak crests
-            vec3 col = mix(uMistCol, uTopCol, smoothstep(0.12, 0.78, vUv.y));
-            float crestGlow = smoothstep(0.84, 0.99, vUv.y);
-            col = mix(col, uSnowRim, crestGlow * 0.48);
-            float edge = smoothstep(0.0, 0.10, vUv.x) * smoothstep(1.0, 0.90, vUv.x);
-            float ridgeSoft = smoothstep(1.0, 0.96, vUv.y);
-            gl_FragColor = vec4(col, uOpacity * edge * ridgeSoft);
-          }
-        `,
-      });
-
-      const ridgeMesh = new THREE.Mesh(geo, mat);
-      ridgeMesh.position.set(0, 0, cfg.z);
-      group.add(ridgeMesh);
-    });
-
-    scene.add(group);
-    return { group, hillProfiles };
-  }
-
-  const { hillProfiles } = createDistantHillSilhouettes();
-
-  // Distant Xinjiang Spruce Trees (Rừng thông vân sam cao mảnh dọc sườn đồi xa — 1 InstancedMesh draw call)
-  function createDistantSpruceTrees() {
-    const treeCount = isMobilePerf ? 95 : 155;
-
-    // Slender tiered spruce silhouette geometry (4 stacked pine-bough triangles — crisp & ultra-fast)
-    const verts = new Float32Array([
-      // Bottom tier
-      -0.46, 0.15, 0,   0.46, 0.15, 0,   0.0, 1.15, 0,
-      // Lower-mid tier
-      -0.38, 0.75, 0,   0.38, 0.75, 0,   0.0, 1.85, 0,
-      // Upper-mid tier
-      -0.28, 1.35, 0,   0.28, 1.35, 0,   0.0, 2.45, 0,
-      // Tall slender spire tip
-      -0.17, 1.95, 0,   0.17, 1.95, 0,   0.0, 3.05, 0,
-    ]);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-
-    const mat = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide,
-      transparent: true,
-      uniforms: { ...fogUniforms },
-      vertexShader: `
-        varying float vH;
-        varying float vFogDepth;
-        void main() {
-          vH = clamp(position.y / 3.05, 0.0, 1.0);
-          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
-          vec4 mvPos = viewMatrix * wp;
-          vFogDepth = -mvPos.z;
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uFogColor;
-        uniform float uFogDensity;
-        varying float vH;
-        varying float vFogDepth;
-        void main() {
-          // Dark conifer silhouette with gentle moonlight rim near the spire tip
-          vec3 baseCol = vec3(0.055, 0.075, 0.125);
-          vec3 tipCol  = vec3(0.14, 0.16, 0.22);
-          vec3 col = mix(baseCol, tipCol, smoothstep(0.35, 1.0, vH));
-          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
-          col = mix(col, uFogColor, clamp(fogFactor * 0.92, 0.0, 1.0));
-          gl_FragColor = vec4(col, 0.95);
-        }
-      `,
-    });
-
-    const mesh = new THREE.InstancedMesh(geo, mat, treeCount);
-    const dummy = new THREE.Object3D();
-
-    // Organic spruce groves along left & right distant steppe slopes (keeping center sky vista open!)
-    const groves = [
-      { cx: -22, spreadX: 9,  cz: -34, spreadZ: 8,  weight: 0.24 },
-      { cx: -11, spreadX: 4.5, cz: -38, spreadZ: 6, weight: 0.15 },
-      { cx:  12, spreadX: 5,  cz: -36, spreadZ: 7,  weight: 0.18 },
-      { cx:  24, spreadX: 10, cz: -33, spreadZ: 9,  weight: 0.25 },
-      { cx: -32, spreadX: 9,  cz: -42, spreadZ: 6,  weight: 0.09 },
-      { cx:  34, spreadX: 9,  cz: -42, spreadZ: 6,  weight: 0.09 },
-    ];
-
-    for (let i = 0; i < treeCount; i++) {
-      let r = Math.random();
-      let g = groves[0];
-      for (const grove of groves) {
-        if (r <= grove.weight) {
-          g = grove;
-          break;
-        }
-        r -= grove.weight;
-      }
-
-      const tx = g.cx + ((Math.random() + Math.random()) - 1) * g.spreadX;
-      const tz = g.cz + (Math.random() - 0.5) * g.spreadZ;
-      const ty = getMeadowHeight(tx, tz) - 0.12;
-      const hScale = 0.85 + Math.random() * 1.15;
-      const wScale = 0.72 + Math.random() * 0.45;
-
-      dummy.position.set(tx, ty, tz);
-      dummy.rotation.y = (Math.random() - 0.5) * 0.45; // Face broadly toward camera
-      dummy.scale.set(wScale, hScale, wScale);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return mesh;
-  }
-
-  createDistantSpruceTrees();
-
-  // Warm Distant Nomad Yurt / Valley Twinkling Lights beneath Tianshan Foothills
-  const valleyLightsUniforms = {
-    uTime: { value: 0 },
-    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
-    uMap: { value: warmGlowTex },
-  };
-
-  function createDistantDaLatLights() {
-    // Subtle sparse golden camp/yurt lights nestled along distant valley slopes
-    const clusters = [
-      { cx: -24, spreadX: 10, count: 22, layerIdx: 0 },
-      { cx: -9,  spreadX: 6,  count: 14, layerIdx: 1 },
-      { cx: 15,  spreadX: 10, count: 22, layerIdx: 0 },
-      { cx: 28,  spreadX: 11, count: 18, layerIdx: 1 },
-      { cx: 2,   spreadX: 7,  count: 12, layerIdx: 0 },
-    ];
-
-    const total = clusters.reduce((acc, c) => acc + c.count, 0);
-    const positions = new Float32Array(total * 3);
-    const colors = new Float32Array(total * 3);
-    const sizes = new Float32Array(total);
-    const phases = new Float32Array(total);
-
-    const lightColors = [
-      new THREE.Color('#ffe49e'), // Warm camp lantern gold
-      new THREE.Color('#ffcf78'), // Amber hearth glow
-      new THREE.Color('#fff2c4'), // Soft cream shimmer
-      new THREE.Color('#ffc4a3'), // Warm peach lantern
-    ];
-
-    let idx = 0;
-    clusters.forEach((cl) => {
-      const prof = hillProfiles[cl.layerIdx];
-      for (let i = 0; i < cl.count; i++) {
-        const rx = ((Math.random() + Math.random()) - 1) * cl.spreadX;
-        const x = cl.cx + rx;
-        const ridgeY = prof.profileFn(x);
-        const y = ridgeY - 1.4 - Math.random() * 2.4;
-        const z = prof.z + 1.8 + Math.random() * 2.5;
-
-        positions[idx * 3] = x;
-        positions[idx * 3 + 1] = y;
-        positions[idx * 3 + 2] = z;
-
-        const c = lightColors[Math.floor(Math.random() * lightColors.length)];
-        colors[idx * 3] = c.r;
-        colors[idx * 3 + 1] = c.g;
-        colors[idx * 3 + 2] = c.b;
-
-        sizes[idx] = (cl.layerIdx === 0 ? 4.2 : 3.2) + Math.random() * 4.4;
-        phases[idx] = Math.random() * Math.PI * 2;
-        idx++;
-      }
-    });
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
-    geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
-
-    const pts = new THREE.Points(
-      geo,
-      new THREE.ShaderMaterial({
-        uniforms: valleyLightsUniforms,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        vertexColors: true,
-        vertexShader: `
-          attribute float aSize;
-          attribute float aPhase;
-          uniform float uTime;
-          uniform float uPixelRatio;
-          varying vec3 vColor;
-          varying float vAlpha;
-          void main() {
-            vColor = color;
-            float shimmer = 0.58 + 0.42 * sin(uTime * 1.7 + aPhase);
-            vAlpha = shimmer * 0.86;
-            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-            gl_PointSize = aSize * (78.0 / -mvPos.z) * uPixelRatio * (0.85 + 0.25 * shimmer);
-            gl_Position = projectionMatrix * mvPos;
-          }
-        `,
-        fragmentShader: `
-          uniform sampler2D uMap;
-          varying vec3 vColor;
-          varying float vAlpha;
-          void main() {
-            vec4 tex = texture2D(uMap, gl_PointCoord);
-            gl_FragColor = vec4(vColor, tex.a * vAlpha);
-          }
-        `,
-      })
-    );
-    scene.add(pts);
-    return pts;
-  }
-
-  createDistantDaLatLights();
-
-  // Low, Dense, Fine Xinjiang Steppe Grass Carpet (InstancedMesh + Silky Rolling Wind Waves)
-  const grassUniforms = {
-    uTime: { value: 0 },
-    ...fogUniforms,
-  };
-
-  function createCurvedBladeGeometry() {
-    // Low, slender, fine steppe grass blade (~0.46 units tall — hugs the rolling hills smoothly)
-    const segments = 4;
-    const baseHalfWidth = isMobilePerf ? 0.029 : 0.023;
-    const bladeHeight = 0.46;
-
-    const positions = [];
-    const uvY = [];
-    const indices = [];
-
-    for (let s = 0; s <= segments; s++) {
-      const t = s / segments;
-      const y = t * bladeHeight;
-      const halfW = baseHalfWidth * Math.pow(1 - t, 1.15);
-      // Gentle natural steppe lean/curve along +Z
-      const curveZ = Math.pow(t, 1.9) * 0.16;
-
-      if (s < segments) {
-        positions.push(-halfW, y, curveZ);
-        positions.push(halfW, y, curveZ);
-        uvY.push(t, t);
-      } else {
-        positions.push(0, y, curveZ + 0.025);
-        uvY.push(1.0);
-      }
-    }
-
-    for (let s = 0; s < segments - 1; s++) {
-      const row = s * 2;
-      const next = (s + 1) * 2;
-      indices.push(row, row + 1, next);
-      indices.push(row + 1, next + 1, next);
-    }
-    const lastRow = (segments - 1) * 2;
-    const tipIdx = segments * 2;
-    indices.push(lastRow, lastRow + 1, tipIdx);
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('aFracY', new THREE.Float32BufferAttribute(uvY, 1));
-    geo.setIndex(indices);
-    return geo;
-  }
-
-  function createSwayingGrass() {
-    // Dense velvety steppe carpet; lightweight 4-segment blades keep mobile silky 60fps
-    const bladeCount = isMobilePerf ? 6400 : 13500;
-    const bladeGeo = createCurvedBladeGeometry();
-
-    const offsets = new Float32Array(bladeCount * 3);
-    const angles = new Float32Array(bladeCount);
-    const scales = new Float32Array(bladeCount * 2);
-    const seeds = new Float32Array(bladeCount);
-
-    for (let i = 0; i < bladeCount; i++) {
-      const depthBias = Math.pow(Math.random(), 1.24);
-      const wz = 7.5 - depthBias * 40.0;
-      const spreadX = 11.5 + depthBias * 34.0;
-      const wx = (Math.random() - 0.5) * spreadX * 2.0;
-
-      // Low uniform steppe carpet (~0.32–0.56 units tall) — never tall spikes poking past characters!
-      const hScale = 0.72 + Math.random() * 0.48;
-      const wScale = 0.8 + Math.random() * 0.5;
-
-      offsets[i * 3] = wx;
-      offsets[i * 3 + 1] = getMeadowHeight(wx, wz) - 0.03;
-      offsets[i * 3 + 2] = wz;
-
-      angles[i] = Math.random() * Math.PI * 2;
-      scales[i * 2] = wScale;
-      scales[i * 2 + 1] = hScale;
-      seeds[i] = Math.random();
-    }
-
-    bladeGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
-    bladeGeo.setAttribute('aAngle', new THREE.InstancedBufferAttribute(angles, 1));
-    bladeGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(scales, 2));
-    bladeGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
-
-    const grassMat = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide,
-      uniforms: grassUniforms,
-      vertexShader: `
-        attribute float aFracY;
-        attribute vec3 aOffset;
-        attribute float aAngle;
-        attribute vec2 aScale;
-        attribute float aSeed;
-
-        uniform float uTime;
-
-        varying float vHeight;
-        varying float vSeed;
-        varying float vWindCrest;
-        varying float vFogDepth;
-
-        float hash21(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-        }
-
-        float noise2D(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-            u.y
-          );
-        }
-
-        void main() {
-          vHeight = aFracY;
-          vSeed = aSeed;
-
-          vec3 p = position;
-          p.x *= aScale.x;
-          p.y *= aScale.y;
-          p.z *= aScale.y;
-
-          float c = cos(aAngle);
-          float s = sin(aAngle);
-          vec3 rotated = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
-
-          // Silky horizontal steppe wind waves flowing smoothly across X & Z
-          vec2 windUv = aOffset.xz * 0.10 + vec2(-uTime * 0.44, uTime * 0.22);
-          float gustNoise = noise2D(windUv) * 2.0 - 1.0;
-          float wave = sin(aOffset.x * 0.22 + aOffset.z * 0.16 - uTime * 1.55) * 0.52;
-          float ripple = cos(aOffset.x * 0.45 - aOffset.z * 0.32 - uTime * 2.1 + aSeed * 6.28) * 0.14;
-
-          float totalWind = (wave + gustNoise * 0.58 + ripple) * 0.38;
-          vWindCrest = clamp(totalWind * 0.95 + 0.48, 0.0, 1.0);
-
-          float bend = aFracY * aFracY;
-          rotated.x += totalWind * bend * aScale.y;
-          rotated.z += totalWind * 0.45 * bend * aScale.y;
-          rotated.y -= abs(totalWind) * 0.14 * bend * aScale.y;
-
-          vec3 worldPos = aOffset + rotated;
-          vec4 mvPos = viewMatrix * modelMatrix * vec4(worldPos, 1.0);
-          vFogDepth = -mvPos.z;
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uFogColor;
-        uniform float uFogDensity;
-
-        varying float vHeight;
-        varying float vSeed;
-        varying float vWindCrest;
-        varying float vFogDepth;
-
-        void main() {
-          // Soft Pastel Anime Xinjiang steppe grass gradient:
-          // Root: deep indigo-moss -> Mid: muted steppe emerald-teal -> Tip: moonlit cream & butter gold
-          vec3 rootCol = vec3(0.052, 0.078, 0.148);
-          vec3 lowMid  = vec3(0.105, 0.215, 0.275);
-          vec3 hiMid   = vec3(0.245, 0.415, 0.435);
-          vec3 moonTip = mix(
-            vec3(0.99, 0.92, 0.68), // Warm cream-white moonlight tip
-            vec3(0.96, 0.80, 0.48), // Soft pastel butter-gold shimmer
-            vSeed
-          );
-
-          vec3 col = mix(rootCol, lowMid, smoothstep(0.0, 0.4, vHeight));
-          col = mix(col, hiMid, smoothstep(0.35, 0.78, vHeight));
-          col = mix(col, moonTip, smoothstep(0.68, 1.0, vHeight) * (0.55 + 0.32 * vWindCrest));
-
-          // Gentle golden shimmering highlight along silky wind wave crests
-          col += vec3(0.16, 0.13, 0.06) * vWindCrest * smoothstep(0.45, 1.0, vHeight);
-
-          // Seamless FogExp2 horizon fade
-          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
-          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
-
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-    });
-
-    const mesh = new THREE.InstancedMesh(bladeGeo, grassMat, bladeCount);
-    const identity = new THREE.Matrix4();
-    for (let i = 0; i < bladeCount; i++) {
-      mesh.setMatrixAt(i, identity);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return mesh;
-  }
-
-  createSwayingGrass();
-
-  // Scattered Low Steppe Wildflowers (Trắng kem & vàng bơ nằm thấp sát mặt cỏ)
-  const wildflowerUniforms = {
-    uTime: { value: 0 },
-    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
-    uMap: { value: null },
-    ...fogUniforms,
-  };
-
-  function createWildflowerTexture() {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const g = c.getContext('2d');
-
-    const glow = g.createRadialGradient(32, 32, 4, 32, 32, 30);
-    glow.addColorStop(0, 'rgba(255, 252, 232, 0.92)');
-    glow.addColorStop(0.55, 'rgba(255, 232, 164, 0.36)');
-    glow.addColorStop(1, 'rgba(255, 232, 164, 0)');
-    g.fillStyle = glow;
-    g.fillRect(0, 0, 64, 64);
-
-    g.fillStyle = '#fffdf4';
-    for (let p = 0; p < 5; p++) {
-      const a = (p / 5) * Math.PI * 2;
-      const px = 32 + Math.cos(a) * 10;
-      const py = 32 + Math.sin(a) * 10;
-      g.beginPath();
-      g.arc(px, py, 8.2, 0, Math.PI * 2);
-      g.fill();
-    }
-
-    g.fillStyle = '#f5c24c';
-    g.beginPath();
-    g.arc(32, 32, 5.2, 0, Math.PI * 2);
-    g.fill();
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-
-  function createMeadowWildflowers() {
-    wildflowerUniforms.uMap.value = createWildflowerTexture();
-    const count = isMobilePerf ? 190 : 340;
-    const positions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
-    const sizes = new Float32Array(count);
-    const seeds = new Float32Array(count);
-
-    const flowerPalette = [
-      new THREE.Color('#fffdf2'), // Trắng kem
-      new THREE.Color('#ffea9f'), // Vàng bơ pastel
-      new THREE.Color('#fff3b8'), // Vàng hoa cúc nhạt
-      new THREE.Color('#ffd670'), // Vàng mật ong sáng
-      new THREE.Color('#ffe2c4'), // Kem đào nhẹ
-    ];
-
-    for (let i = 0; i < count; i++) {
-      const depthBias = Math.pow(Math.random(), 1.25);
-      const wz = 6.2 - depthBias * 32.0;
-      const spreadX = 9.0 + depthBias * 25.0;
-      const wx = (Math.random() - 0.5) * spreadX * 2.0;
-
-      // Nestled low right on top of the short steppe grass carpet
-      const wy = getMeadowHeight(wx, wz) + 0.16 + Math.random() * 0.18;
-      positions[i * 3] = wx;
-      positions[i * 3 + 1] = wy;
-      positions[i * 3 + 2] = wz;
-
-      const c = flowerPalette[Math.floor(Math.random() * flowerPalette.length)];
-      colors[i * 3] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
-
-      sizes[i] = 5.2 + Math.random() * 5.0;
-      seeds[i] = Math.random();
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
-    geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
-
-    const pts = new THREE.Points(
-      geo,
-      new THREE.ShaderMaterial({
-        uniforms: wildflowerUniforms,
-        transparent: true,
-        depthWrite: false,
-        vertexColors: true,
-        vertexShader: `
-          attribute float aSize;
-          attribute float aSeed;
-          uniform float uTime;
-          uniform float uPixelRatio;
-          varying vec3 vColor;
-          varying float vFogDepth;
-          void main() {
-            vColor = color;
-            vec3 pos = position;
-            float wave = sin(pos.x * 0.22 + pos.z * 0.16 - uTime * 1.55) * 0.14;
-            pos.x += wave;
-            pos.z += wave * 0.4;
-            pos.y += sin(uTime * 1.8 + aSeed * 6.28) * 0.02;
-
-            vec4 mvPos = viewMatrix * modelMatrix * vec4(pos, 1.0);
-            vFogDepth = -mvPos.z;
-            gl_PointSize = aSize * (19.0 / -mvPos.z) * uPixelRatio;
-            gl_Position = projectionMatrix * mvPos;
-          }
-        `,
-        fragmentShader: `
-          uniform sampler2D uMap;
-          uniform vec3 uFogColor;
-          uniform float uFogDensity;
-          varying vec3 vColor;
-          varying float vFogDepth;
-          void main() {
-            vec4 tex = texture2D(uMap, gl_PointCoord);
-            if (tex.a < 0.05) discard;
-            float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
-            vec3 col = mix(vColor * tex.rgb, uFogColor, clamp(fogFactor * 0.85, 0.0, 1.0));
-            gl_FragColor = vec4(col, tex.a * (1.0 - fogFactor * 0.72));
-          }
-        `,
-      })
-    );
-    scene.add(pts);
-    return pts;
-  }
-
-  createMeadowWildflowers();
-
-  // Keep pampasUniforms stubbed cleanly (tall upright foreground stalks removed for open Xinjiang steppe vista)
-  const pampasUniforms = { uTime: { value: 0 } };
-
-  /* --- 4E. ENHANCED WARM GOLDEN-AMBER 3D FIREFLIES (HOVERING NEAR GRASS & AIRY SKY) --- */
+  /* --- 4B. CRISP WARM GOLDEN FIREFLIES OVER MEADOW & STREAM (LOWER HALF) --- */
   const fireflyData = [];
-  const fireflyCount = isMobilePerf ? 110 : 175;
+  const fireflyCount = isMobilePerf ? 68 : 110;
   const fireflyPositions = new Float32Array(fireflyCount * 3);
   const fireflyColors = new Float32Array(fireflyCount * 3);
   const fireflySizes = new Float32Array(fireflyCount);
@@ -1349,43 +491,40 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
 
   {
     const ffPalette = [
-      new THREE.Color('#fff39e'), // Warm butter-gold firefly
-      new THREE.Color('#ffd970'), // Honey amber glow
-      new THREE.Color('#ffedb8'), // Soft cream champagne
-      new THREE.Color('#ffe0a8'), // Warm peach-gold firefly
+      new THREE.Color('#fff5aa'), // Warm butter-gold firefly
+      new THREE.Color('#ffd86e'), // Honey amber glow
+      new THREE.Color('#ffefb8'), // Soft cream champagne
+      new THREE.Color('#ffe0a2'), // Warm peach-gold firefly
     ];
     for (let i = 0; i < fireflyCount; i++) {
-      // 65% hover romantically right above the swaying grass tips; 35% drift higher into the night air
-      const isLowGrass = i < fireflyCount * 0.65;
-      const bx = (Math.random() - 0.5) * (isLowGrass ? 24 : 30);
-      const bz = isLowGrass ? 6.5 - Math.random() * 28 : 5 - Math.random() * 32;
-      const groundY = getMeadowHeight(bx, bz);
-      const by = isLowGrass
-        ? groundY + 0.35 + Math.random() * 1.55
-        : groundY + 2.0 + Math.random() * 5.2;
+      // Hover primarily across the lower painted wildflower meadow & winding stream
+      const isForeground = i < fireflyCount * 0.72;
+      const bx = (Math.random() - 0.5) * (isForeground ? 14 : 20);
+      const bz = isForeground ? -5.5 - Math.random() * 10.5 : -10.0 - Math.random() * 13.0;
+      const by = isForeground
+        ? -1.25 + Math.random() * 2.55
+        : 0.4 + Math.random() * 2.4;
 
       const phase = Math.random() * Math.PI * 2;
       fireflyData.push({
         bx,
         by,
         bz,
-        ampX: (isLowGrass ? 0.45 : 0.75) + Math.random() * 1.15,
-        ampY: (isLowGrass ? 0.22 : 0.4) + Math.random() * 0.55,
-        ampZ: 0.45 + Math.random() * 1.0,
-        speed: 0.42 + Math.random() * 0.72,
+        ampX: (isForeground ? 0.35 : 0.55) + Math.random() * 0.85,
+        ampY: 0.18 + Math.random() * 0.38,
+        ampZ: 0.35 + Math.random() * 0.7,
+        speed: 0.42 + Math.random() * 0.68,
         phase,
       });
       fireflyPositions[i * 3] = bx;
       fireflyPositions[i * 3 + 1] = by;
       fireflyPositions[i * 3 + 2] = bz;
 
-      const c = isLowGrass
-        ? ffPalette[Math.floor(Math.random() * 3)] // Warm golden glow near the grass
-        : ffPalette[i % ffPalette.length];
+      const c = ffPalette[Math.floor(Math.random() * ffPalette.length)];
       fireflyColors[i * 3] = c.r;
       fireflyColors[i * 3 + 1] = c.g;
       fireflyColors[i * 3 + 2] = c.b;
-      fireflySizes[i] = (isLowGrass ? 11 : 9) + Math.random() * 15;
+      fireflySizes[i] = 4.5 + Math.random() * 5.8;
       fireflyPhases[i] = phase;
     }
   }
@@ -1420,9 +559,13 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
         void main() {
           vColor = color;
           float pulse = 0.5 + 0.5 * sin(uTime * 2.5 + aPhase * 2.0);
-          vGlow = 0.25 + 0.75 * pow(pulse, 1.35);
+          vGlow = 0.28 + 0.72 * pow(pulse, 1.35);
           vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = aSize * (26.0 / -mvPos.z) * uPixelRatio * (0.72 + 0.48 * vGlow);
+          gl_PointSize = clamp(
+            aSize * (16.0 / -mvPos.z) * uPixelRatio * (0.76 + 0.38 * vGlow),
+            3.0,
+            18.0 * uPixelRatio
+          );
           gl_Position = projectionMatrix * mvPos;
         }
       `,
@@ -1432,7 +575,7 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
         varying float vGlow;
         void main() {
           vec4 tex = texture2D(uMap, gl_PointCoord);
-          gl_FragColor = vec4(vColor, tex.a * vGlow * 0.96);
+          gl_FragColor = vec4(vColor, tex.a * vGlow * 0.94);
         }
       `,
     })
@@ -2439,7 +1582,10 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     finaleEyebrow.textContent = CONFIG.finaleEyebrow;
     finaleTitle.textContent = CONFIG.finaleTitle;
 
-    // Áp dụng đường dẫn 3 ảnh nhân vật từ CONFIG
+    // Áp dụng đường dẫn ảnh nền & 3 ảnh nhân vật từ CONFIG
+    if (bgMeadowImg && CONFIG.backgroundImg) {
+      bgMeadowImg.src = CONFIG.backgroundImg;
+    }
     charBoyHandImg.src = CONFIG.characters.boyHand;
     charCoupleBackImg.src = CONFIG.characters.coupleBack;
     charCoupleKissImg.src = CONFIG.characters.coupleKiss;
@@ -2524,6 +1670,7 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     const f1 = getCameraFramingForAct(1);
     camera.position.set(f1.pos.x, f1.pos.y, f1.pos.z);
     cameraTarget.set(f1.target.x, f1.target.y, f1.target.z);
+    animateBackgroundForAct(1, 1.1);
 
     act1Overlay.classList.add('active');
 
@@ -2581,6 +1728,7 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     act2Overlay.classList.add('active');
 
     const f2 = getCameraFramingForAct(2);
+    animateBackgroundForAct(2, 1.8);
     gsap.to(camera.position, {
       x: f2.pos.x,
       y: f2.pos.y,
@@ -2760,8 +1908,9 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     act3Overlay.classList.add('active');
     act3Overlay.setAttribute('aria-hidden', 'false');
 
-    // Sweep camera gracefully down to the moonlit meadow
+    // Sweep camera gracefully down to the moonlit meadow & pan painted background up
     const f3 = getCameraFramingForAct(3);
+    animateBackgroundForAct(3, 2.2);
     gsap.to(camera.position, {
       x: f3.pos.x,
       y: f3.pos.y,
@@ -2881,14 +2030,14 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
           if (currentAct !== 3) return;
 
           // =================================================================
-          // NHỊP 2 (Đỉnh sáng — cắt cảnh ẩn): Ẩn boy-hand, đặt sẵn couple-back yên vị giữa đồng cỏ
+          // NHỊP 2 (Đỉnh sáng — cắt cảnh ẩn): Ẩn boy-hand, đặt sẵn couple-back đứng gọn trên triền cỏ hoa tiền cảnh
           // =================================================================
           boyHandChar.visible = false;
           boyHandChar.mat.opacity = 0;
 
           coupleBackChar.visible = true;
-          coupleBackChar.position.set(0, -0.22, -8.2);
-          coupleBackChar.scale.setScalar(0.95);
+          coupleBackChar.position.set(0, portrait ? 0.05 : 0.55, portrait ? -8.2 : -9.4);
+          coupleBackChar.scale.setScalar(portrait ? 0.92 : 0.86);
           coupleBackChar.rotation.z = 0;
           coupleBackChar.mat.opacity = 1;
 
@@ -2913,6 +2062,7 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
           });
 
           const f4 = getCameraFramingForAct(4);
+          animateBackgroundForAct(4, 3.2);
           gsap.to(camera.position, {
             x: f4.pos.x,
             y: f4.pos.y,
@@ -2950,6 +2100,7 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     act4Overlay.classList.add('active');
     act4Overlay.setAttribute('aria-hidden', 'false');
 
+    animateBackgroundForAct(4, 1.2);
     updatePolaroidResponsiveLayout(false);
     if (letterBackdrop.classList.contains('open')) {
       updateLetterScrollIndicator();
@@ -2961,8 +2112,8 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
       finaleHeader.classList.add('visible');
     }, 350);
 
-    // Tuần tự từng quả pháo hoa → 1 bức ảnh hiện ra êm ái (giãn nhịp 1450ms giữa mỗi quả)
-    const fwIntervalMs = 1450;
+    // Tuần tự từng quả pháo hoa → 1 bức ảnh hiện ra êm ái (giãn nhịp ~1.4s giữa mỗi quả)
+    const fwIntervalMs = 1400;
     const rocketDurSec = 0.7;
     const revealDurSec = 0.9;
 
@@ -3159,11 +2310,11 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     halo.position.y = -0.06;
     group.add(halo);
 
-    // Start gently above the meadow behind/beside the couple and ascend toward the stars
+    // Start gently above the painted foreground meadow & ascend toward the starry sky
     const spreadX = isPortrait() ? 2.6 : 5.4;
     const startX = (Math.random() - 0.5) * spreadX;
     const startZ = -10.2 - Math.random() * 4.2;
-    const startY = Math.max(0.55, getMeadowHeight(startX, startZ) + 1.15);
+    const startY = 0.65 + Math.random() * 0.45;
 
     group.position.set(startX, startY, startZ);
     group.scale.setScalar(0.18);
@@ -3669,11 +2820,14 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     const pr = Math.min(window.devicePixelRatio || 1, 2);
     starUniforms.uPixelRatio.value = pr;
     fireflyUniforms.uPixelRatio.value = pr;
-    valleyLightsUniforms.uPixelRatio.value = pr;
-    wildflowerUniforms.uPixelRatio.value = pr;
 
-    updateMoonResponsivePosition();
+    animateBackgroundForAct(currentAct || 0, 0.5);
     updatePolaroidResponsiveLayout(false);
+    if (coupleBackChar.visible) {
+      const portrait = isPortrait();
+      coupleBackChar.position.set(0, portrait ? 0.05 : 0.55, portrait ? -8.2 : -9.4);
+      coupleBackChar.scale.setScalar(portrait ? 0.92 : 0.86);
+    }
     if (letterBackdrop.classList.contains('open')) {
       updateLetterScrollIndicator();
     }
@@ -3705,16 +2859,21 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     const elapsed = clock.elapsedTime;
 
     // Update shader uniforms
-    skyUniforms.uTime.value = elapsed;
     starUniforms.uTime.value = elapsed;
-    grassUniforms.uTime.value = elapsed;
-    valleyLightsUniforms.uTime.value = elapsed;
-    wildflowerUniforms.uTime.value = elapsed;
-    pampasUniforms.uTime.value = elapsed;
     fireflyUniforms.uTime.value = elapsed;
 
     // Gentle starfield drift
-    starField.rotation.y = elapsed * 0.008;
+    starField.rotation.y = elapsed * 0.005;
+
+    // Smooth 2.5D background pan + subtle mouse/breathing parallax (zero exposed borders)
+    if (bgMeadowImg) {
+      const bgBreathX = Math.sin(elapsed * 0.34) * 0.38;
+      const bgBreathY = Math.cos(elapsed * 0.27) * 0.26;
+      const txPct = THREE.MathUtils.clamp(-pointerParallax.x * 0.65 + bgBreathX, -1.1, 1.1);
+      const tyPct = THREE.MathUtils.clamp(bgMotion.panY - pointerParallax.y * 0.4 + bgBreathY, -2.6, 2.6);
+      bgMeadowImg.style.objectPosition = `50% ${bgMotion.objPosY.toFixed(2)}%`;
+      bgMeadowImg.style.transform = `translate3d(${txPct.toFixed(3)}%, ${tyPct.toFixed(3)}%, 0) scale(${bgMotion.scale.toFixed(4)})`;
+    }
 
     // Update drifting 3D fireflies
     const ffArr = fireflyGeo.attributes.position.array;
@@ -3750,9 +2909,10 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
       boyHandChar.rotation.z = Math.sin(elapsed * 1.6) * 0.014;
     }
 
-    // Update Act 3 couple standing calmly gazing at the stars (chỉ nhịp thở tự nhiên cực nhẹ)
+    // Update Act 3 couple standing calmly on the foreground wildflower meadow (chỉ nhịp thở tự nhiên cực nhẹ)
     if (coupleBackChar.visible) {
-      coupleBackChar.scale.y = 0.95 + Math.sin(elapsed * 1.15) * 0.0045;
+      const baseScale = isPortrait() ? 0.92 : 0.86;
+      coupleBackChar.scale.y = baseScale + Math.sin(elapsed * 1.15) * 0.0045;
       coupleBackChar.rotation.z = Math.sin(elapsed * 0.75) * 0.0025;
     }
 
@@ -3811,6 +2971,7 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
      14. INITIALIZE 3D WORLD & WAIT AT GIFT GATE ("Chạm để mở quà")
      ===================================================================== */
   applyConfigToDOM();
+  animateBackgroundForAct(0, 0);
   handleResize();
 
   // Khung cảnh trời sao & đồng cỏ chuyển động dịu nhẹ phía sau màn chờ mở quà (chưa chạy startAct1)
