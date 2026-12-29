@@ -1,4 +1,4 @@
-# ✨ Thiệp 3D Chúc Mừng Năm Mới — Đón Năm Mới Thứ 8 Bên Nhau 💛
+# ✨ Thiệp 3D Chúc Mừng Năm Mới — Đón Năm Mới Bên Nhau 💛
 
 Một tấm thiệp web 3D tương tác mang phong cách **Soft Pastel Anime** (tông đêm sao vàng kem – mật ong ấm áp trên nền thảo nguyên ngắm sao), tối ưu mượt cho cả **điện thoại (màn hình dọc)** và **máy tính**.
 
