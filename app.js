@@ -40,16 +40,16 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     coupleKiss: 'assets/couple-kiss.png',                           // Ảnh hai bạn hôn nhau (Màn 4)
   },
 
-  // 4. 8 ẢNH ĐÓN 8 MÙA NĂM MỚI POLAROID (Màn 4 — tự điền năm hoặc lời nhắn vào caption)
+  // 4. 8 ẢNH ĐÓN 8 MÙA NĂM MỚI POLAROID (Màn 4 — bộ ảnh Soft Anime đã vẽ sẵn khung Polaroid & "Năm X ♡")
   photos: [
-    { src: 'assets/photo-1.jpg', caption: 'Năm mới #1 · Khởi đầu ngọt ngào ♡' },
-    { src: 'assets/photo-2.jpg', caption: 'Năm mới #2 · Nụ cười dịu dàng' },
-    { src: 'assets/photo-3.jpg', caption: 'Năm mới #3 · Những chuyến đi xa' },
-    { src: 'assets/photo-4.jpg', caption: 'Năm mới #4 · Bình yên bên em' },
-    { src: 'assets/photo-5.jpg', caption: 'Năm mới #5 · Chiều hoàng hôn tím' },
-    { src: 'assets/photo-6.jpg', caption: 'Năm mới #6 · Thương nhau thật nhiều' },
-    { src: 'assets/photo-7.jpg', caption: 'Năm mới #7 · Chốn về ấm áp' },
-    { src: 'assets/photo-8.jpg', caption: 'Năm mới #8 · Mãi bên nhau nhé ♡' },
+    { src: 'assets/photo-1.png', caption: 'Năm mới #1 · Khởi đầu ngọt ngào ♡' },
+    { src: 'assets/photo-2.png', caption: 'Năm mới #2 · Nụ cười dịu dàng' },
+    { src: 'assets/photo-3.png', caption: 'Năm mới #3 · Những chuyến đi xa' },
+    { src: 'assets/photo-4.png', caption: 'Năm mới #4 · Bình yên bên em' },
+    { src: 'assets/photo-5.png', caption: 'Năm mới #5 · Chiều hoàng hôn tím' },
+    { src: 'assets/photo-6.png', caption: 'Năm mới #6 · Thương nhau thật nhiều' },
+    { src: 'assets/photo-7.png', caption: 'Năm mới #7 · Chốn về ấm áp' },
+    { src: 'assets/photo-8.png', caption: 'Năm mới #8 · Mãi bên nhau nhé ♡' },
   ],
 };
 
@@ -1296,7 +1296,7 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
     g.fillText(`♡ Năm mới #${index + 1} ♡`, w / 2, h * 0.58);
     g.font = '500 17px "Mali", sans-serif';
     g.fillStyle = 'rgba(255, 244, 214, 0.86)';
-    g.fillText(`assets/photo-${index + 1}.jpg`, w / 2, h * 0.68);
+    g.fillText(`assets/photo-${index + 1}.png`, w / 2, h * 0.68);
 
     const url = c.toDataURL('image/png');
     fallbackPhotoCache[index] = url;
@@ -1358,9 +1358,8 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
   }
 
   function applyPolaroidPhotoSource(card) {
-    const item = CONFIG.photos[card.index] || { src: `assets/photo-${card.index + 1}.jpg`, caption: '' };
+    const item = CONFIG.photos[card.index] || { src: `assets/photo-${card.index + 1}.png`, caption: '' };
     const desiredSrc = item.src;
-    card.capEl.textContent = item.caption || '';
     card.resolvedSrc = desiredSrc;
 
     card.imgEl.onerror = () => {
@@ -1472,22 +1471,22 @@ Bước sang năm mới, anh không mong gì quá lớn lao, chỉ mong em luôn
       ? card.basePos.y + Math.sin(elapsed * 1.25 + card.phase) * 0.14
       : card.position.y;
     _polaroidWorldVec.set(card.position.x, curY, card.position.z);
-    const proj = projectWorldPointAndHeight(_polaroidWorldVec, 2.38 * card.scale);
+    // Tỷ lệ vuông 1:1 chuẩn khớp bộ ảnh Soft Anime đã vẽ sẵn khung Polaroid
+    const proj = projectWorldPointAndHeight(_polaroidWorldVec, 2.16 * card.scale);
 
     if (!proj.visible) {
       card.el.style.visibility = 'hidden';
       return;
     }
 
-    const hPx = Math.max(24, proj.heightPx);
-    const wPx = hPx * (1.95 / 2.38);
+    const sidePx = Math.max(28, proj.heightPx);
     const tiltRad = card.baseRotZ + Math.sin(elapsed * 0.9 + card.phase) * 0.028;
     const tiltDeg = (-tiltRad * 180) / Math.PI;
 
     card.el.style.visibility = 'visible';
     card.el.style.opacity = String(THREE.MathUtils.clamp(card.opacity, 0, 1));
-    card.el.style.width = `${wPx.toFixed(1)}px`;
-    card.el.style.height = `${hPx.toFixed(1)}px`;
+    card.el.style.width = `${sidePx.toFixed(1)}px`;
+    card.el.style.height = `${sidePx.toFixed(1)}px`;
     card.el.style.transform = `translate3d(${proj.x.toFixed(1)}px, ${proj.y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${tiltDeg.toFixed(2)}deg)`;
     card.el.classList.add('interactive');
   }
