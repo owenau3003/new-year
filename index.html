@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Happy New Year ♡</title>
+
+  <!-- Thẻ Open Graph xem trước khi gửi link qua Zalo / Messenger -->
+  <meta name="description" content="Một món quà nhỏ gửi đến em nhân dịp đón năm mới thứ 8 bên nhau ♡" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Happy New Year ♡ — Món quà năm mới thứ 8 gửi em" />
+  <meta property="og:description" content="Nhớ bật âm thanh lên rồi chạm mở quà cùng anh nhé ✨" />
+  <meta property="og:image" content="https://owenau3003.github.io/new-year/assets/og-preview.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Google Font: Mali (Rounded handwritten Vietnamese support) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="stage-3d" id="stage3d">
+    <!-- Three.js Fullscreen 3D Canvas -->
+    <canvas id="sceneCanvas" aria-label="Thiệp 3D Tương Tác Chúc Mừng Năm Mới · 8 Mùa Năm Mới Bên Nhau"></canvas>
+
+    <!-- 3D-Projected 2.5D Characters, Wish Labels & 8 Polaroids Layer (Works cleanly on both file:// and http://) -->
+    <div class="projected-stage" id="projectedStage" aria-hidden="false">
+      <!-- Floating Wish Labels synced to 3D Sky Lanterns (Act 4) -->
+      <div class="projected-lanterns" id="projectedLanterns"></div>
+
+      <!-- 8 Floating Polaroid Memory Frames (Act 4) -->
+      <div class="projected-polaroids" id="projectedPolaroids"></div>
+
+      <!-- 2.5D Anime Characters synced 60fps to 3D Meadow coordinates -->
+      <div class="char-25d char-boy-hand" id="charBoyHand">
+        <img id="charBoyHandImg" src="assets/boy-hand.png" alt="Anh đưa tay ra đón em" draggable="false" />
+      </div>
+      <div class="char-25d char-couple-back" id="charCoupleBack">
+        <img id="charCoupleBackImg" src="assets/couple-back.png" alt="Hai đứa nắm tay đi vào cánh đồng sao" draggable="false" />
+      </div>
+      <div class="char-25d char-couple-kiss" id="charCoupleKiss">
+        <img id="charCoupleKissImg" src="assets/couple-kiss.png" alt="Khoảnh khắc ngọt ngào đón năm mới bên nhau" draggable="false" />
+      </div>
+    </div>
+
+    <!-- Soft Pastel Atmospheric Vignette -->
+    <div class="pastel-vignette" aria-hidden="true"></div>
+
+    <!-- Dreamy Warm Cream-Pink Bloom Overlay for Anime Scene Cut (Act 3) -->
+    <div class="bloom-transition" id="bloomTransition" aria-hidden="true"></div>
+
+    <!-- ===================================================
+         TOP UTILITY CONTROLS (Replay & Music On/Off)
+         =================================================== -->
+    <header class="hud-top">
+      <div class="hud-group">
+        <button class="glass-icon-btn" id="replayBtn" title="Xem lại từ đầu" aria-label="Xem lại từ đầu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="hud-group">
+        <button class="glass-icon-btn" id="musicBtn" title="Bật / Tắt âm lượng" aria-label="Bật / Tắt âm lượng">
+          <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Nhạc nền cục bộ phát lặp lại (đường dẫn cấu hình trong CONFIG ở đầu app.js) -->
+    <audio id="bgMusic" loop preload="auto" playsinline></audio>
+
+    <!-- ===================================================
+         GIFT GATE OVERLAY: CHẠM ĐỂ MỞ QUÀ (MỞ KHÓA ÂM THANH TRÊN ĐIỆN THOẠI)
+         =================================================== -->
+    <section class="gift-gate-overlay active" id="giftGateOverlay" aria-label="Mở món quà Năm Mới thứ 8">
+      <div class="gift-gate-card">
+        <div class="gift-gate-crest" aria-hidden="true">✦ ♡ ✦</div>
+        <p class="gift-gate-hint" id="introHintText">🎧 Bật âm thanh lên cho trọn cảm xúc nha</p>
+        <button class="gift-open-btn" id="openGiftBtn" type="button">
+          <span class="gift-open-text" id="openGiftBtnText">Chạm để mở món quà Năm Mới thứ 8 ♡</span>
+          <span class="gift-btn-shimmer" aria-hidden="true"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         ACT 1: OPENING FIREWORKS (10 SECONDS)
+         =================================================== -->
+    <section class="act-overlay act-1" id="act1Overlay" aria-live="polite">
+      <div class="act1-center">
+        <div class="sparkle-pill" id="act1Badge">✦ Chào Năm Mới · Đón Giao Thừa Thứ 8 Bên Nhau ✦</div>
+        <h1 class="hny-glow-title" id="act1Title">HAPPY NEW YEAR</h1>
+        <p class="act1-subtitle" id="act1Subtitle">8 cái năm mới bên nhau thật dịu dàng ♡</p>
+        <div class="act1-progress-wrap" aria-hidden="true">
+          <div class="act1-progress-bar" id="act1ProgressBar"></div>
+        </div>
+      </div>
+      <p class="bottom-hint" id="act1Hint">Chạm vào bầu trời để bắn thêm pháo hoa ✨</p>
+    </section>
+
+    <!-- ===================================================
+         ACT 2: FLOATING ENVELOPE PROMPT + LETTER + TRANSITION
+         =================================================== -->
+    <section class="act-overlay act-2" id="act2Overlay" aria-hidden="true">
+      <div class="envelope-prompt" id="envelopePrompt">
+        <span class="envelope-prompt-pill">✉ Một bức thư từ bầu trời gửi đến em</span>
+        <p class="envelope-prompt-sub">Chạm vào phong bì để mở thư nhé ♡</p>
+      </div>
+    </section>
+
+    <!-- Romantic Transition Caption between Act 2 & Act 3 -->
+    <section class="transition-overlay" id="transitionOverlay" aria-hidden="true">
+      <div class="transition-card">
+        <div class="transition-stars">✦ ♡ ✦</div>
+        <p class="transition-text" id="transitionText">
+          Cảm ơn em vì 8 mùa năm mới tuyệt vời đã qua... Cùng anh đi ngắm sao đêm nay nhé!
+        </p>
+      </div>
+    </section>
+
+    <!-- Letter Paper Modal (Opened when clicking 3D envelope) -->
+    <div class="modal-backdrop letter-backdrop" id="letterBackdrop" aria-hidden="true">
+      <article class="letter-card" id="letterCard">
+        <div class="letter-decor-top">
+          <span class="letter-badge" id="letterBadge">♡ 8 Mùa Năm Mới</span>
+          <span class="letter-date">Happy New Year</span>
+          <button class="close-pill-btn" id="closeLetterBtn" aria-label="Đóng tạm">✕</button>
+        </div>
+
+        <h2 class="letter-greeting" id="letterGreeting">Gửi em yêu của anh,</h2>
+
+        <div class="letter-scroll-wrap" id="letterScrollWrap">
+          <div class="letter-body-scroll" id="letterBodyText"></div>
+          <div class="letter-scroll-fade" aria-hidden="true"></div>
+          <div class="letter-scroll-hint" id="letterScrollHint" aria-hidden="true">Cuộn xuống đọc tiếp nha ↓</div>
+        </div>
+
+        <div class="letter-footer-sign">
+          <span class="letter-sign" id="letterSign">— Mãi thương em ♡</span>
+          <div class="letter-wax-seal" aria-hidden="true">♥</div>
+        </div>
+
+        <button class="pastel-cta-btn" id="finishReadBtn">
+          <span>Đã đọc xong</span>
+          <span class="btn-heart">♡</span>
+        </button>
+      </article>
+    </div>
+
+    <!-- ===================================================
+         ACT 3: STARLIT MEADOW — TOUCH HIS HAND HOTSPOT
+         =================================================== -->
+    <section class="act-overlay act-3" id="act3Overlay" aria-hidden="true">
+      <button class="hand-hotspot" id="handHotspot" type="button" aria-label="Chạm vào tay anh">
+        <span class="hand-ring ring-outer"></span>
+        <span class="hand-ring ring-mid"></span>
+        <span class="hand-core"></span>
+        <span class="hand-label">Chạm vào tay anh ♡</span>
+      </button>
+
+      <div class="meadow-caption" id="meadowCaption"></div>
+    </section>
+
+    <!-- ===================================================
+         ACT 4: 8TH ANNIVERSARY FINALE OVERLAY
+         =================================================== -->
+    <section class="act-overlay act-4" id="act4Overlay" aria-hidden="true">
+      <div class="finale-header" id="finaleHeader">
+        <div class="finale-eyebrow" id="finaleEyebrow">✦ Happy New Year · 8th New Year Together ✦</div>
+        <h2 class="finale-title" id="finaleTitle">Đón Thật Nhiều Năm Mới Cùng Nhau Nhé ♡</h2>
+      </div>
+
+      <div class="finale-bottom-bar" id="finaleBottomBar">
+        <span class="finale-tip">Chạm vào ảnh để xem rõ · Chạm trời bắn pháo hoa trái tim ♡</span>
+        <div class="finale-actions">
+          <button class="soft-pill-btn" id="launchHeartBtn">💛 Pháo hoa trái tim</button>
+          <button class="soft-pill-btn" id="openWishBtn">🏮 Thả điều ước</button>
+          <button class="soft-pill-btn" id="reopenLetterBtn">✉ Đọc lại thư</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         WISH SKY LANTERN POPUP (Act 4)
+         =================================================== -->
+    <div class="modal-backdrop wish-backdrop" id="wishBackdrop" aria-hidden="true">
+      <div class="wish-card" id="wishCard">
+        <div class="wish-header">
+          <span class="wish-title">🏮 Thả Đèn Trời Điều Ước</span>
+          <button class="close-pill-btn" id="closeWishBtn" aria-label="Đóng">✕</button>
+        </div>
+        <p class="wish-desc">Gửi một điều ước dịu dàng lên bầu trời sao cho năm mới thứ 8 của tụi mình nhé ♡</p>
+        <textarea
+          id="wishInput"
+          class="wish-input"
+          rows="3"
+          maxlength="80"
+          placeholder="Viết một điều ước cho năm mới này của tụi mình nhé..."
+        ></textarea>
+        <div class="wish-meta">
+          <span class="wish-counter" id="wishCounter">0 / 80</span>
+        </div>
+        <button class="pastel-cta-btn" id="releaseWishBtn" type="button">
+          <span>Thả lên trời sao ✨</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ===================================================
+         POLAROID PHOTO LIGHTBOX (Seamless Prev/Next + Touch Swipe)
+         =================================================== -->
+    <div class="modal-backdrop lightbox-backdrop" id="photoLightbox" aria-hidden="true">
+      <div class="lightbox-stage">
+        <button class="lightbox-nav-btn prev" id="lightboxPrevBtn" type="button" aria-label="Ảnh trước">‹</button>
+
+        <div class="lightbox-polaroid" id="lightboxPolaroid">
+          <button class="close-pill-btn lightbox-close" id="closeLightboxBtn" aria-label="Đóng ảnh">✕</button>
+          <div class="lightbox-photo-wrap">
+            <img id="lightboxImg" src="" alt="Ảnh đón năm mới cùng nhau" draggable="false" />
+          </div>
+          <p class="lightbox-caption" id="lightboxCaption"></p>
+          <div class="lightbox-counter" id="lightboxCounter">1 / 8</div>
+        </div>
+
+        <button class="lightbox-nav-btn next" id="lightboxNextBtn" type="button" aria-label="Ảnh tiếp theo">›</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Three.js & GSAP via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
